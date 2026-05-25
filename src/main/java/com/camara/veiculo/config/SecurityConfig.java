@@ -19,24 +19,35 @@ import org.springframework.security.web.SecurityFilterChain;
 public class SecurityConfig {
 
     @Bean
-    public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
-        http
-            .csrf(csrf -> csrf.disable())
-            .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-            .authorizeHttpRequests(auth -> auth
-                .requestMatchers(HttpMethod.GET,  "/api/veiculos").permitAll()
-                .requestMatchers(HttpMethod.GET,  "/api/agendamentos/disponibilidade").permitAll()
-                .requestMatchers(HttpMethod.GET,  "/api/agendamentos/futuros").permitAll()
-                .requestMatchers(HttpMethod.POST, "/api/formularios").permitAll()
-                .requestMatchers(HttpMethod.POST, "/api/agendamentos").permitAll()
-                .requestMatchers(HttpMethod.DELETE, "/api/agendamentos/**").permitAll()
-                .requestMatchers("/swagger-ui/**", "/v3/api-docs/**").permitAll()
-                .requestMatchers("/api/admin/**").authenticated()
-                .anyRequest().authenticated()
-            )
-            .httpBasic(Customizer.withDefaults());
-        return http.build();
-    }
+public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
+    http
+        .cors(Customizer.withDefaults())
+        .csrf(csrf -> csrf.disable())
+        .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+        .authorizeHttpRequests(auth -> auth
+
+            // LIBERA OPTIONS
+            .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+
+            .requestMatchers(HttpMethod.GET, "/api/veiculos").permitAll()
+            .requestMatchers(HttpMethod.GET, "/api/agendamentos/disponibilidade").permitAll()
+            .requestMatchers(HttpMethod.GET, "/api/agendamentos/futuros").permitAll()
+
+            .requestMatchers(HttpMethod.POST, "/api/formularios").permitAll()
+            .requestMatchers(HttpMethod.POST, "/api/agendamentos").permitAll()
+
+            .requestMatchers(HttpMethod.DELETE, "/api/agendamentos/**").permitAll()
+
+            .requestMatchers("/swagger-ui/**", "/v3/api-docs/**").permitAll()
+
+            .requestMatchers("/api/admin/**").authenticated()
+
+            .anyRequest().authenticated()
+        )
+        .httpBasic(Customizer.withDefaults());
+
+    return http.build();
+}
 
     @Bean
     public UserDetailsService userDetailsService(
