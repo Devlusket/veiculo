@@ -3,6 +3,7 @@ package com.camara.veiculo.service;
 import java.io.ByteArrayOutputStream;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.Base64;
 import java.util.List;
 
 import org.springframework.stereotype.Service;
@@ -11,6 +12,7 @@ import com.camara.veiculo.dto.response.FormularioResponseDTO;
 import com.camara.veiculo.dto.response.VeiculoResponseDTO;
 import com.camara.veiculo.exception.ResourceNotFoundException;
 import com.camara.veiculo.repository.VeiculoRepository;
+import com.itextpdf.io.image.ImageDataFactory;
 import com.itextpdf.kernel.colors.DeviceRgb;
 import com.itextpdf.kernel.geom.PageSize;
 import com.itextpdf.kernel.pdf.PdfDocument;
@@ -19,6 +21,7 @@ import com.itextpdf.layout.Document;
 import com.itextpdf.layout.borders.Border;
 import com.itextpdf.layout.borders.SolidBorder;
 import com.itextpdf.layout.element.Cell;
+import com.itextpdf.layout.element.Image;
 import com.itextpdf.layout.element.Paragraph;
 import com.itextpdf.layout.element.Table;
 import com.itextpdf.layout.properties.TextAlignment;
@@ -36,13 +39,12 @@ public class PdfService {
 
     private static final DateTimeFormatter FORMATTER = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
 
-    // Paleta de cores institucional
-    private static final DeviceRgb AZUL_ESCURO    = new DeviceRgb(30, 58, 138);  // primary-900
-    private static final DeviceRgb AZUL_MEDIO     = new DeviceRgb(37, 99, 235);  // primary-600
-    private static final DeviceRgb AZUL_CLARO     = new DeviceRgb(219, 234, 254); // primary-100
-    private static final DeviceRgb CINZA_LINHA    = new DeviceRgb(243, 244, 246); // gray-100
-    private static final DeviceRgb CINZA_TEXTO    = new DeviceRgb(75, 85, 99);   // gray-600
-    private static final DeviceRgb BRANCO         = new DeviceRgb(255, 255, 255);
+    private static final DeviceRgb AZUL_ESCURO = new DeviceRgb(30, 58, 138);
+    private static final DeviceRgb AZUL_MEDIO  = new DeviceRgb(37, 99, 235);
+    private static final DeviceRgb AZUL_CLARO  = new DeviceRgb(219, 234, 254);
+    private static final DeviceRgb CINZA_LINHA = new DeviceRgb(243, 244, 246);
+    private static final DeviceRgb CINZA_TEXTO = new DeviceRgb(75, 85, 99);
+    private static final DeviceRgb BRANCO      = new DeviceRgb(255, 255, 255);
 
     public byte[] gerarRelatorio(Long veiculoId, int ano, Integer mes) {
 
@@ -64,9 +66,7 @@ public class PdfService {
 
             document.setMargins(36, 36, 36, 36);
 
-            // =========================================
-            // CABEÇALHO — faixa azul escuro
-            // =========================================
+            // CABEÇALHO
             Table header = new Table(UnitValue.createPercentArray(new float[]{1}))
                 .useAllAvailableWidth()
                 .setMarginBottom(4);
@@ -84,16 +84,14 @@ public class PdfService {
                 .setMarginBottom(2));
 
             headerCell.add(new Paragraph("Controle de Uso de Veículos Institucionais")
-                .setFontColor(new DeviceRgb(191, 219, 254)) // primary-200
+                .setFontColor(new DeviceRgb(191, 219, 254))
                 .setFontSize(11)
                 .setTextAlignment(TextAlignment.CENTER));
 
             header.addCell(headerCell);
             document.add(header);
 
-            // =========================================
-            // FAIXA AZUL MÉDIO — subtítulo do relatório
-            // =========================================
+            // FAIXA AZUL MÉDIO
             Table subHeader = new Table(UnitValue.createPercentArray(new float[]{1}))
                 .useAllAvailableWidth()
                 .setMarginBottom(16);
@@ -115,9 +113,7 @@ public class PdfService {
             subHeader.addCell(subCell);
             document.add(subHeader);
 
-            // =========================================
-            // INFO DO VEÍCULO — card com borda azul
-            // =========================================
+            // INFO DO VEÍCULO
             Table infoVeiculo = new Table(UnitValue.createPercentArray(new float[]{1, 1}))
                 .useAllAvailableWidth()
                 .setMarginBottom(20);
@@ -157,18 +153,15 @@ public class PdfService {
             infoVeiculo.addCell(labelPlaca);
             document.add(infoVeiculo);
 
-            // =========================================
-            // TABELA DE REGISTROS
-            // =========================================
-            float[] colunas = {1.8f, 1.8f, 2f, 1.5f, 2.5f, 1.2f, 2f};
+            // TABELA DE REGISTROS — agora com coluna de assinatura
+            float[] colunas = {1.8f, 1.8f, 2f, 1.5f, 2.5f, 1.2f, 1.5f, 1.8f};
             Table tabela = new Table(UnitValue.createPercentArray(colunas))
                 .useAllAvailableWidth()
                 .setMarginBottom(16);
 
-            // Cabeçalho da tabela
             String[] cabecalhos = {
                 "SAÍDA", "RETORNO PREVISTO", "REQUISITANTE",
-                "CARGO", "ITINERÁRIO", "ODÔMETRO", "OBSERVAÇÃO"
+                "CARGO", "ITINERÁRIO", "ODÔMETRO", "OBSERVAÇÃO", "ASSINATURA"
             };
 
             for (String cab : cabecalhos) {
@@ -184,7 +177,6 @@ public class PdfService {
                     .setBorder(Border.NO_BORDER));
             }
 
-            // Linhas alternadas
             for (int i = 0; i < formularios.size(); i++) {
                 FormularioResponseDTO f = formularios.get(i);
                 DeviceRgb corLinha = (i % 2 == 0) ? BRANCO : CINZA_LINHA;
@@ -196,13 +188,38 @@ public class PdfService {
                 tabela.addCell(celulaTabela(f.itinerario(), corLinha, 8));
                 tabela.addCell(celulaTabela(f.odometroSaida() + " km", corLinha, 8));
                 tabela.addCell(celulaTabela(f.observacao() != null ? f.observacao() : "—", corLinha, 8));
+
+                // Célula da assinatura
+                Cell celulaAssinatura = new Cell()
+                    .setBackgroundColor(corLinha)
+                    .setPadding(4)
+                    .setBorder(Border.NO_BORDER)
+                    .setVerticalAlignment(VerticalAlignment.MIDDLE);
+
+                if (f.assinatura() != null && !f.assinatura().isBlank()) {
+                    try {
+                        String base64 = f.assinatura().contains(",")
+                            ? f.assinatura().split(",")[1]
+                            : f.assinatura();
+
+                        byte[] imagemBytes = Base64.getDecoder().decode(base64);
+                        Image assinaturaImg = new Image(ImageDataFactory.create(imagemBytes))
+                            .setMaxWidth(80)
+                            .setMaxHeight(30);
+                        celulaAssinatura.add(assinaturaImg);
+                    } catch (Exception e) {
+                        celulaAssinatura.add(new Paragraph("—").setFontSize(8).setFontColor(CINZA_TEXTO));
+                    }
+                } else {
+                    celulaAssinatura.add(new Paragraph("—").setFontSize(8).setFontColor(CINZA_TEXTO));
+                }
+
+                tabela.addCell(celulaAssinatura);
             }
 
             document.add(tabela);
 
-            // =========================================
             // RODAPÉ
-            // =========================================
             Table rodape = new Table(UnitValue.createPercentArray(new float[]{1, 1}))
                 .useAllAvailableWidth();
 
@@ -228,7 +245,6 @@ public class PdfService {
             rodape.addCell(dataCell);
             document.add(rodape);
 
-            // Linha separadora do rodapé
             Table linha = new Table(UnitValue.createPercentArray(new float[]{1}))
                 .useAllAvailableWidth()
                 .setMarginTop(8);
@@ -245,8 +261,8 @@ public class PdfService {
                 .setFontSize(8)
                 .setTextAlignment(TextAlignment.CENTER)
                 .setMarginTop(4));
-            
-             document.add(new Paragraph("As informações de odômetro e observações do veículo são de responsabilidade do solicitante.")
+
+            document.add(new Paragraph("As informações de odômetro e observações do veículo são de responsabilidade do solicitante.")
                 .setFontColor(CINZA_TEXTO)
                 .setFontSize(7)
                 .setItalic()
@@ -273,5 +289,3 @@ public class PdfService {
         return data != null ? data.format(FORMATTER) : "—";
     }
 }
-
-// as informacoes de odometro e observacoes do veiculo sao de responsabilidade do solicitante. 

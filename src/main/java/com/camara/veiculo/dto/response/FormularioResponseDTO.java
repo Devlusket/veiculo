@@ -17,6 +17,7 @@ public record FormularioResponseDTO(
   String justificativa,
   Integer odometroSaida,
   String observacao,
+  String assinatura,
   LocalDateTime createdAt
 ) {
 
@@ -33,6 +34,7 @@ public record FormularioResponseDTO(
       formulario.getJustificativa(),
       formulario.getOdometroSaida(),
       formulario.getObservacao(),
+      formulario.getAssinatura(),
       formulario.getCreatedAt());
   }
 }

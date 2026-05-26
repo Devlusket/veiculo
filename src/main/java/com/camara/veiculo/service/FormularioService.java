@@ -60,6 +60,7 @@ public class FormularioService {
       .justificativa(dto.justificativa())
       .odometroSaida(dto.odometroSaida())
       .observacao(dto.observacao())
+      .assinatura(dto.assinatura())
       .build();
 
     return FormularioResponseDTO.fromEntity(formularioRepository.save(formulario));

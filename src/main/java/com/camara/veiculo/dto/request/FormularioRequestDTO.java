@@ -16,7 +16,8 @@ public record FormularioRequestDTO(
   @NotBlank String itinerario,
   @NotBlank String justificativa,
   @NotNull @Positive Integer odometroSaida,
-  String observacao
+  String observacao,
+  String assinatura
 ) {
 
 }

@@ -60,6 +60,9 @@ public class Formulario {
   @Column(nullable = true)
   private String observacao;
 
+  @Column(columnDefinition = "TEXT")
+  private String assinatura;
+
   @CreationTimestamp
   @Column(name = "created_at", updatable = false)
   private LocalDateTime createdAt;
