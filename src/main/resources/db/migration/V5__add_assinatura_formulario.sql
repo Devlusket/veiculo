@@ -1,0 +1,1 @@
+ALTER TABLE formularios ADD COLUMN assinatura TEXT;
