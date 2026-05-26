@@ -1,12 +1,12 @@
 # Câmara Municipal — API de Controle de Veículos
 
-API REST desenvolvida com Spring Boot para gerenciamento de uso e agendamento dos veículos institucionais da câmara municipal. O sistema permite que funcionários registrem o uso dos veículos e realizem agendamentos, enquanto o admin tem visibilidade completa do histórico e pode gerar relatórios em PDF.
+API REST desenvolvida com Spring Boot para gerenciamento de uso e agendamento dos veículos institucionais da câmara municipal. O sistema permite que funcionários registrem o uso dos veículos (com assinatura digital) e realizem agendamentos, enquanto o admin tem visibilidade completa do histórico e pode gerar relatórios em PDF com as assinaturas dos solicitantes.
 
 **API em produção (Swagger):** `https://camaramunicipal-formulario-veiculo.onrender.com/swagger-ui/index.html`
 
 ---
 
-##  Tecnologias
+## Tecnologias
 
 - **Java 21**
 - **Spring Boot 3.2.5**
@@ -14,7 +14,7 @@ API REST desenvolvida com Spring Boot para gerenciamento de uso e agendamento do
 - **Spring Data JPA + Hibernate**
 - **PostgreSQL**
 - **Flyway** — migrations de banco de dados
-- **iText 7** — geração de relatórios em PDF
+- **iText 7** — geração de relatórios em PDF com suporte a imagens (assinaturas)
 - **Lombok**
 - **SpringDoc OpenAPI (Swagger)**
 - **Docker + Docker Compose** — ambiente de desenvolvimento containerizado
@@ -23,7 +23,7 @@ API REST desenvolvida com Spring Boot para gerenciamento de uso e agendamento do
 
 ---
 
-##  Arquitetura
+## Arquitetura
 
 O projeto segue arquitetura em camadas:
 
@@ -54,7 +54,7 @@ src/main/java/com/camara/veiculo/
 
 ---
 
-##  Banco de Dados
+## Banco de Dados
 
 ### Tabelas
 
@@ -62,7 +62,7 @@ src/main/java/com/camara/veiculo/
 veiculos      — id, nome, placa, ativo, created_at
 formularios   — id, requisitante, cargo, veiculo_id, data_saida,
                 data_retorno_prevista, itinerario, justificativa,
-                odometro_saida, observacao, created_at
+                odometro_saida, observacao, assinatura, created_at
 agendamentos  — id, requisitante, cargo, veiculo_id, data_inicio,
                 data_fim, status, created_at
 ```
@@ -70,15 +70,16 @@ agendamentos  — id, requisitante, cargo, veiculo_id, data_inicio,
 ### Migrations Flyway
 
 ```
-V1__create_table_veiculos.sql       — criação da tabela veiculos
-V2__create_table_formularios.sql    — criação da tabela formularios
-V3__create_table_agendamentos.sql   — criação da tabela agendamentos
-V4__seed_veiculos.sql               — inserção dos veículos reais da câmara
+V1__create_table_veiculos.sql          — criação da tabela veiculos
+V2__create_table_formularios.sql       — criação da tabela formularios
+V3__create_table_agendamentos.sql      — criação da tabela agendamentos
+V4__seed_veiculos.sql                  — inserção dos veículos reais da câmara
+V5__add_assinatura_formulario.sql      — adição da coluna assinatura (TEXT) na tabela formularios
 ```
 
 ---
 
-##  Autenticação e Autorização
+## Autenticação e Autorização
 
 O sistema usa **HTTP Basic** para proteger as rotas administrativas. As credenciais são configuradas via variáveis de ambiente e enviadas em cada requisição admin.
 
@@ -91,11 +92,14 @@ O sistema usa **HTTP Basic** para proteger as rotas administrativas. As credenci
 | Veículos — criar/editar/desativar | ✅ | ❌ |
 | Formulários — submeter | ✅ | ✅ |
 | Formulários — listar todos | ✅ | ❌ |
-| Agendamentos — criar/cancelar | ✅ | ✅ |
+| Agendamentos — criar | ✅ | ✅ |
+| Agendamentos — cancelar | ✅ | ❌ |
 | Agendamentos — verificar disponibilidade | ✅ | ✅ |
 | Agendamentos — listar futuros ativos | ✅ | ✅ |
 | Agendamentos — listar todos | ✅ | ❌ |
 | Relatório PDF | ✅ | ❌ |
+
+> **Decisão arquitetural:** o cancelamento de agendamentos foi movido para a área admin exclusivamente, evitando que um funcionário cancele o agendamento de outro sem autorização.
 
 ### Como autenticar no Swagger
 
@@ -106,19 +110,20 @@ O sistema usa **HTTP Basic** para proteger as rotas administrativas. As credenci
 
 ---
 
-##  Regras de Negócio
+## Regras de Negócio
 
 ### Formulário de uso
 - O formulário funciona como uma **autorização de saída** — o veículo só pode ser retirado após o preenchimento
-- Campos obrigatórios: requisitante, cargo, veículo, data/hora de saída, data/hora de retorno prevista, itinerário, justificativa e odômetro de saída
+- Campos obrigatórios: requisitante, cargo, veículo, data/hora de saída, data/hora de retorno prevista, itinerário, justificativa, odômetro de saída e assinatura digital
 - Observação é opcional
+- A assinatura é armazenada como imagem em base64 no campo `assinatura` (tipo `TEXT`)
 - Não é possível submeter um formulário se o veículo já estiver em uso ou agendado no período informado
 
 ### Agendamento
 - Qualquer pessoa com o link pode agendar um veículo
 - O sistema valida conflito de horário automaticamente — retorna **409 Conflict** se o veículo já estiver ocupado no período
-- Cancelamento muda o status para `CANCELADO` — o registro é preservado no banco para histórico
-- Não é necessária aprovação do admin — apenas validação de disponibilidade
+- Cancelamento é exclusivo do admin — muda o status para `CANCELADO` preservando o registro no banco para histórico
+- Não é necessária aprovação do admin para criar — apenas validação de disponibilidade
 
 ### Veículos
 - Veículos nunca são deletados — apenas desativados (`ativo = false`) para preservar o histórico de formulários
@@ -127,7 +132,14 @@ O sistema usa **HTTP Basic** para proteger as rotas administrativas. As credenci
 ### Relatório PDF
 - Gerado por veículo, com filtro por mês/ano ou ano completo
 - Inclui apenas registros já preenchidos (formulários) — agendamentos futuros não aparecem no relatório
+- Exibe a assinatura digital do solicitante como imagem na última coluna da tabela
 - Gerado em memória e retornado como download direto — nenhum arquivo é salvo em disco
+- Layout em página A4 paisagem com identidade visual institucional (cabeçalho azul, linhas alternadas, rodapé)
+
+### Assinatura digital
+- Armazenada como string base64 (`data:image/png;base64,...`) no banco de dados
+- O backend remove o prefixo `data:image/png;base64,` antes de decodificar para renderizar no PDF
+- Registros anteriores à feature podem não ter assinatura — o campo é nullable no banco
 
 ### Conflito de horário
 - A validação cobre todos os casos de sobreposição: `dataInicio < dataFimExistente AND dataFim > dataInicioExistente`
@@ -135,7 +147,7 @@ O sistema usa **HTTP Basic** para proteger as rotas administrativas. As credenci
 
 ---
 
-##  Como executar localmente
+## Como executar localmente
 
 ### Pré-requisitos
 
@@ -174,7 +186,7 @@ docker compose logs -f      # acompanha os logs em tempo real
 docker compose logs -f app  # acompanha só os logs do Spring Boot
 ```
 
->  Nunca use `docker compose down -v` — esse comando apaga os volumes e todos os dados do banco local.
+> Nunca use `docker compose down -v` — esse comando apaga os volumes e todos os dados do banco local.
 
 ---
 
@@ -189,7 +201,7 @@ O Render detecta o `Dockerfile` automaticamente e usa ele no deploy em produçã
 
 ---
 
-##  Testes
+## Testes
 
 O projeto tem testes unitários para os services mais críticos, usando Mockito para mockar as dependências:
 
@@ -226,7 +238,7 @@ O backend está hospedado no **Render** com banco de dados **PostgreSQL gerencia
 | Banco de dados (PostgreSQL) | Neon | Plano gratuito — sempre disponível |
 | Frontend (Angular) | Vercel | Plano gratuito — sempre disponível |
 
->  No plano gratuito do Render, a primeira requisição após inatividade pode demorar **30-50 segundos** para o servidor acordar. Isso é esperado e não indica erro.
+> No plano gratuito do Render, a primeira requisição após inatividade pode demorar **30-50 segundos** para o servidor acordar. O frontend exibe um aviso automático após 5 segundos de espera.
 
 ### Variáveis de ambiente necessárias no Render
 
@@ -241,9 +253,11 @@ CORS_ORIGINS=https://url-do-frontend.vercel.app
 
 ---
 
-##  Decisões técnicas
+## Decisões técnicas
 
 - **HTTP Basic ao invés de JWT** — sistema com usuário admin único fixo, JWT seria overengineering para esse escopo
+- **Cancelamento exclusivo do admin** — evita que funcionários cancelem agendamentos alheios sem necessidade de login individual ou ownership por token
+- **Assinatura como base64 em TEXT** — simplicidade de armazenamento sem necessidade de bucket de arquivos; adequado para o volume de uso da câmara
 - **Mapeamento manual com `fromEntity()`** — ao invés de MapStruct, dado o número reduzido de entidades e a simplicidade do domínio
 - **Flyway** para migrations — garante rastreabilidade e reprodutibilidade do banco
 - **Records Java** para DTOs — mais enxuto que classes com Lombok para objetos imutáveis
@@ -251,11 +265,12 @@ CORS_ORIGINS=https://url-do-frontend.vercel.app
 - **`ddl-auto: validate`** — o Hibernate apenas valida o schema, nunca o altera. Toda mudança passa pelo Flyway
 - **Docker multi-stage build** — imagem de produção enxuta com apenas JRE + jar
 - **PDF gerado em memória** — `ByteArrayOutputStream` retornado como `byte[]`, sem salvar arquivo em disco
-- **iText 7** para geração de PDF — biblioteca consolidada com suporte a tabelas, formatação e encoding UTF-8
+- **iText 7** para geração de PDF — biblioteca consolidada com suporte a tabelas, imagens e encoding UTF-8
+- **PDF em A4 paisagem** — 8 colunas incluindo assinatura — formato paisagem garante espaço adequado para todas as informações
 
 ---
 
-##  Endpoints
+## Endpoints
 
 ### Veículos
 | Método | Rota | Descrição | Auth |
@@ -269,14 +284,14 @@ CORS_ORIGINS=https://url-do-frontend.vercel.app
 ### Formulários
 | Método | Rota | Descrição | Auth |
 |---|---|---|---|
-| POST | /api/formularios | Submeter formulário de uso | Público |
+| POST | /api/formularios | Submeter formulário de uso (com assinatura) | Público |
 | GET | /api/admin/formularios | Listar todos os formulários | Admin |
 
 ### Agendamentos
 | Método | Rota | Descrição | Auth |
 |---|---|---|---|
 | POST | /api/agendamentos | Criar agendamento | Público |
-| DELETE | /api/agendamentos/{id} | Cancelar agendamento | Público |
+| DELETE | /api/agendamentos/{id} | Cancelar agendamento | Admin |
 | GET | /api/agendamentos/disponibilidade | Verificar disponibilidade | Público |
 | GET | /api/agendamentos/futuros | Listar agendamentos futuros ativos | Público |
 | GET | /api/admin/agendamentos | Listar todos os agendamentos | Admin |
