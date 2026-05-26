@@ -43,7 +43,7 @@ class FormularioServiceTest {
         return new FormularioRequestDTO(
             "João Silva", "Vereador", veiculoId,
             saida, retorno,
-            "Câmara → Prefeitura", "Reunião", 15000, null
+            "Câmara → Prefeitura", "Reunião", 15000, null, null
         );
     }
 
@@ -74,7 +74,7 @@ void deveLancarExceptionQuandoDataRetornoAntesDaSaida() {
     FormularioRequestDTO dto = new FormularioRequestDTO(
         "João Silva", "Vereador", 1L,
         retorno, saida, // datas invertidas
-        "Câmara → Prefeitura", "Reunião", 15000, null
+        "Câmara → Prefeitura", "Reunião", 15000, null, null
     );
 
     assertThatThrownBy(() -> formularioService.criar(dto))
