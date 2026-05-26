@@ -245,6 +245,13 @@ public class PdfService {
                 .setFontSize(8)
                 .setTextAlignment(TextAlignment.CENTER)
                 .setMarginTop(4));
+            
+             document.add(new Paragraph("As informações de odômetro e observações do veículo são de responsabilidade do solicitante.")
+                .setFontColor(CINZA_TEXTO)
+                .setFontSize(7)
+                .setItalic()
+                .setTextAlignment(TextAlignment.CENTER)
+                .setMarginTop(2));
 
         } catch (Exception e) {
             throw new RuntimeException("Erro ao gerar relatório PDF: " + e.getMessage(), e);
@@ -266,3 +273,5 @@ public class PdfService {
         return data != null ? data.format(FORMATTER) : "—";
     }
 }
+
+// as informacoes de odometro e observacoes do veiculo sao de responsabilidade do solicitante. 
