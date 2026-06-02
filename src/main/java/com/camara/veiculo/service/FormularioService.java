@@ -6,6 +6,7 @@ import java.util.List;
 import org.springframework.stereotype.Service;
 
 import com.camara.veiculo.dto.request.FormularioRequestDTO;
+import com.camara.veiculo.dto.request.NotaAdminRequestDTO;
 import com.camara.veiculo.dto.response.FormularioResponseDTO;
 import com.camara.veiculo.entity.Formulario;
 import com.camara.veiculo.entity.Veiculo;
@@ -94,5 +95,14 @@ public class FormularioService {
       .stream()
       .map(FormularioResponseDTO::fromEntity)
       .toList();
+  }
+
+  public FormularioResponseDTO atualizarNotaAdmin(Long id, NotaAdminRequestDTO dto) {
+
+    Formulario formulario = formularioRepository.findById(id)
+      .orElseThrow(() -> new ResourceNotFoundException("Formulario não encontrado"));
+
+    formulario.setNotaAdmin(dto.nota());
+    return FormularioResponseDTO.fromEntity(formularioRepository.save(formulario));
   }
 }

@@ -1,0 +1,1 @@
+ALTER TABLE formularios ADD COLUMN nota_admin TEXT;

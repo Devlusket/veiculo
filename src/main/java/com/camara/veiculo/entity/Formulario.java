@@ -63,6 +63,9 @@ public class Formulario {
   @Column(columnDefinition = "TEXT")
   private String assinatura;
 
+  @Column(columnDefinition = "TEXT")
+  private String notaAdmin;
+
   @CreationTimestamp
   @Column(name = "created_at", updatable = false)
   private LocalDateTime createdAt;

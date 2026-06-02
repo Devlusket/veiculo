@@ -153,15 +153,16 @@ public class PdfService {
             infoVeiculo.addCell(labelPlaca);
             document.add(infoVeiculo);
 
-            // TABELA DE REGISTROS — agora com coluna de assinatura
-            float[] colunas = {1.8f, 1.8f, 2f, 1.5f, 2.5f, 1.2f, 1.5f, 1.8f};
+            // TABELA DE REGISTROS
+            float[] colunas = {1.8f, 1.8f, 2f, 1.5f, 2.5f, 1.2f, 1.5f, 1.8f, 1.8f};
             Table tabela = new Table(UnitValue.createPercentArray(colunas))
                 .useAllAvailableWidth()
                 .setMarginBottom(16);
 
             String[] cabecalhos = {
                 "SAÍDA", "RETORNO PREVISTO", "REQUISITANTE",
-                "CARGO", "ITINERÁRIO", "ODÔMETRO", "OBSERVAÇÃO", "ASSINATURA"
+                "CARGO", "ITINERÁRIO", "ODÔMETRO", "OBSERVAÇÃO",
+                "ASSINATURA", "NOTA ADMINISTRATIVA"
             };
 
             for (String cab : cabecalhos) {
@@ -189,7 +190,7 @@ public class PdfService {
                 tabela.addCell(celulaTabela(f.odometroSaida() + " km", corLinha, 8));
                 tabela.addCell(celulaTabela(f.observacao() != null ? f.observacao() : "—", corLinha, 8));
 
-                // Célula da assinatura
+                // Assinatura
                 Cell celulaAssinatura = new Cell()
                     .setBackgroundColor(corLinha)
                     .setPadding(4)
@@ -201,7 +202,6 @@ public class PdfService {
                         String base64 = f.assinatura().contains(",")
                             ? f.assinatura().split(",")[1]
                             : f.assinatura();
-
                         byte[] imagemBytes = Base64.getDecoder().decode(base64);
                         Image assinaturaImg = new Image(ImageDataFactory.create(imagemBytes))
                             .setMaxWidth(80)
@@ -215,6 +215,13 @@ public class PdfService {
                 }
 
                 tabela.addCell(celulaAssinatura);
+
+                // Nota administrativa
+                tabela.addCell(celulaTabela(
+                    f.notaAdmin() != null && !f.notaAdmin().isBlank() ? f.notaAdmin() : "—",
+                    corLinha,
+                    8
+                ));
             }
 
             document.add(tabela);
